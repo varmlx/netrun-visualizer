@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Netrun Domain Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300;400;500;600&family=Barlow+Condensed:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #0a0a0a;
+      --bg-surface: #111111;
+      --border-default: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.18);
+      --text-primary: #f0f0f0;
+      --text-secondary: rgba(240,240,240,0.45);
+      --text-tertiary: rgba(240,240,240,0.25);
+      
+      --net-bg: #0F2E22;
+      --net-text: #3ecf8e;
+      --run-bg: #2E1208;
+      --run-text: #f97316;
+      --ae-bg: #0B1E38;
+      --ae-text: #60a5fa;
+
+      --leg-bg: #2a1f00;
+      --leg-text: #f59e0b;
+      --rare-bg: #0f1f35;
+      --rare-text: #60a5fa;
+      --com-bg: #1a1a1a;
+      --com-text: rgba(240,240,240,0.4);
+
+      --font-mono: 'Azeret Mono', monospace;
+      --font-cond: 'Barlow Condensed', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0a0a0a;
+      color: #f0f0f0;
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      display: block;
+      background-image: 
+        radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1px),
+        radial-gradient(ellipse 700px 500px at 50% 40%, rgba(14,90,60,0.18) 0%, transparent 70%);
+      background-size: 28px 28px, auto;
+      background-repeat: repeat, no-repeat;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 6rem 1.5rem 3rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* OVERLAYS & DECORATIONS */
+    .scanline-overlay {
+      pointer-events: none;
+      z-index: 0;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    }
+    .fade-overlay {
+      pointer-events: none;
+      z-index: 0;
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.6) 100%);
+    }
+    .corner {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+    }
+    .corner-tl { top: 0; left: 0; border-top: 1px solid rgba(255,255,255,0.1); border-left: 1px solid rgba(255,255,255,0.1); }
+    .corner-tr { top: 0; right: 0; border-top: 1px solid rgba(255,255,255,0.1); border-right: 1px solid rgba(255,255,255,0.1); }
+    .corner-bl { bottom: 0; left: 0; border-bottom: 1px solid rgba(255,255,255,0.1); border-left: 1px solid rgba(255,255,255,0.1); }
+    .corner-br { bottom: 0; right: 0; border-bottom: 1px solid rgba(255,255,255,0.1); border-right: 1px solid rgba(255,255,255,0.1); }
+
+    /* HEADER */
+    .fixed-top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 10;
+      padding: 1.5rem 1.5rem 0;
+    }
+    .fixed-top-inner {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .divider {
+      height: 1px;
+      background-color: rgba(255,255,255,0.06);
+      width: 100%;
+    }
+
+    .header h1 {
+      font-family: var(--font-cond);
+      font-size: 48px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-top: 0;
+      line-height: 1.1;
+    }
+
+    .header p {
+      font-family: var(--font-cond);
+      font-size: 18px;
+      font-weight: 300;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* INPUT */
+    .input-section {
+      margin-top: 2.5rem;
+    }
+
+    .input-wrapper {
+      position: relative;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 500;
+      background-color: #161616;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    input[type="text"]:focus {
+      border-color: rgba(255,255,255,0.25);
+    }
+
+    .input-helper {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: 8px;
+      margin-left: 4px;
+    }
+
+    /* MAIN CONTENT AREA */
+    .content-area {
+      margin-top: 1.5rem;
+      min-height: 250px; /* Prevent layout shift */
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      border: 1px dashed rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-tertiary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 140px;
+    }
+
+    /* CARDS */
+    .cards-grid {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-3px);
+    }
+
+    .card.copied {
+      border-color: rgba(52,211,153,0.4);
+    }
+
+    .card-top {
+      padding: 16px 16px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .series-num {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.8;
+      margin-bottom: 2px;
+    }
+
+    .series-id {
+      font-family: var(--font-cond);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* Card Top Themes */
+    .theme-net .card-top { background-color: var(--net-bg); color: var(--net-text); }
+    .theme-run .card-top { background-color: var(--run-bg); color: var(--run-text); }
+    .theme-ae .card-top { background-color: var(--ae-bg); color: var(--ae-text); }
+
+    .card-body {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .domain-name {
+      font-size: 16px;
+      font-weight: 500;
+      word-break: break-all;
+      margin-bottom: 24px;
+    }
+
+    .domain-ext {
+      color: var(--text-secondary);
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .rarity-badge {
+      font-size: 9px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+
+    .badge-leg { background-color: var(--leg-bg); color: var(--leg-text); }
+    .badge-rare { background-color: var(--rare-bg); color: var(--rare-text); }
+    .badge-com { background-color: var(--com-bg); color: var(--com-text); }
+
+    .copy-label {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      transition: color 0.2s;
+    }
+
+    .card.copied .copy-label {
+      color: #34d399; /* Emerald 400 */
+    }
+
+    /* STATS */
+    .stats-grid {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat-tile {
+      background-color: var(--bg-surface);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 26px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+
+    .stat-sub {
+      font-family: var(--font-cond);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+
+    .progress-track {
+      height: 3px;
+      background-color: rgba(255,255,255,0.08);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: rgba(255,255,255,0.25);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* FOOTER */
+    .footer {
+      margin-top: 3rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding-top: 1.5rem;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+
+    .footer-left { flex: 1; text-align: left; }
+    .footer-center { flex: 1; text-align: center; }
+    .footer-right { flex: 1; text-align: right; }
+
+    /* RESPONSIVE */
+    @media (max-width: 480px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+      }
+      .header h1 {
+        font-size: 40px;
+      }
+      .header p {
+        font-size: 16px;
+      }
+      .stat-val {
+        font-size: 20px;
+      }
+      .stat-sub {
+        font-size: 11px;
+      }
+      .footer {
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .footer-left, .footer-right, .footer-center {
+        flex: none;
+        text-align: center;
+      }
+    }
+
+    /* ANIMATIONS & NEW FEATURES */
+    #particlesCanvas {
+      position: fixed;
+      z-index: 0;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    .cursor {
+      animation: blink 1s step-end infinite;
+      font-weight: 400;
+      color: var(--text-tertiary);
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    
+    @keyframes slideUp { 
+      from { opacity: 0; transform: translateY(12px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+    .card-animate {
+      animation: slideUp 300ms ease-out both;
+    }
+
+    @keyframes inputPulse { 
+      0%, 100% { box-shadow: 0 0 0 1px rgba(255,255,255,0.0); } 
+      50% { box-shadow: 0 0 0 1px rgba(255,255,255,0.06); } 
+    }
+    .input-pulse {
+      animation: inputPulse 2.5s infinite ease-in-out;
+    }
+
+    .series-cycler {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-tertiary);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-align: center;
+      margin-top: 1rem;
+      transition: opacity 0.5s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div class="fixed-top-bar">
+    <div class="fixed-top-inner">
+      <div class="header-top">
+        <span>NETRUN</span>
+        <span>domain visualizer</span>
+      </div>
+      <div class="divider"></div>
+    </div>
+  </div>
+  <canvas id="particlesCanvas"></canvas>
+  <div class="scanline-overlay"></div>
+  <div class="fade-overlay"></div>
+  <div class="container">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+    <div class="header">
+      <h1 id="mainTitle"></h1>
+      <p>See how it exists across all collectible series on Netrun.</p>
+      <div class="series-cycler" id="seriesCycler">purely collectible</div>
+    </div>
+
+    <div class="input-section">
+      <div class="input-wrapper">
+        <input type="text" id="domainInput" placeholder="enter a name..." autocomplete="off" spellcheck="false" maxlength="32">
+      </div>
+      <div class="input-helper">lowercase &middot; max 32 chars &middot; letters, numbers, hyphens only</div>
+    </div>
+
+    <div class="content-area">
+      <div class="empty-state" id="emptyState">
+        type a name to explore its collectible series
+      </div>
+      <div class="cards-grid" id="cardsGrid">
+        <!-- Cards injected here via JS -->
+      </div>
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-tile">
+          <div class="stat-label">Score</div>
+          <div class="stat-val" id="scoreVal">0</div>
+          <div class="stat-sub">collectible value</div>
+          <div class="progress-track"><div class="progress-fill" id="scoreBar" style="width: 0%"></div></div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Length</div>
+          <div class="stat-val" id="lengthVal">0</div>
+          <div class="stat-sub" id="lengthSub">standard</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Series</div>
+          <div class="stat-val">3</div>
+          <div class="stat-sub">NET &middot; RUN &middot; AE</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-left">netrun.xyz</div>
+      <div class="footer-center" id="footerCenter"></div>
+      <div class="footer-right">community tool &middot; not official</div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Particles
+      const initParticles = () => {
+        const canvas = document.getElementById('particlesCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        const particles = [];
+        
+        const resize = () => {
+          width = window.innerWidth;
+          height = window.innerHeight;
+          canvas.width = width;
+          canvas.height = height;
+        };
+        window.addEventListener('resize', resize);
+        resize();
+
+        for(let i=0; i<60; i++) {
+          particles.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            speed: 0.2 + Math.random() * 0.5
+          });
+        }
+
+        const draw = () => {
+          ctx.clearRect(0, 0, width, height);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+          particles.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1, 0, Math.PI * 2);
+            ctx.fill();
+            p.y -= p.speed;
+            if (p.y < -5) {
+              p.y = height + 5;
+              p.x = Math.random() * width;
+            }
+          });
+          requestAnimationFrame(draw);
+        };
+        draw();
+      };
+      initParticles();
+
+      // 2. Typing Animation
+      const initTyping = () => {
+        const title = document.getElementById('mainTitle');
+        const text = "Explore your name";
+        let i = 0;
+        title.innerHTML = '<span class="cursor">|</span>';
+        const type = () => {
+          if (i < text.length) {
+            title.innerHTML = text.substring(0, i + 1) + '<span class="cursor">|</span>';
+            i++;
+            setTimeout(type, 40);
+          } else {
+            title.innerHTML = text;
+          }
+        };
+        setTimeout(type, 300);
+      };
+      initTyping();
+
+      // 6. Series cycler
+      const initCycler = () => {
+        const cycler = document.getElementById('seriesCycler');
+        const phrases = ["purely collectible", "scarcity-driven", "no resolution · no identity"];
+        let idx = 0;
+        setInterval(() => {
+          cycler.style.opacity = 0;
+          setTimeout(() => {
+            idx = (idx + 1) % phrases.length;
+            cycler.textContent = phrases[idx];
+            cycler.style.opacity = 1;
+          }, 500);
+        }, 3000);
+      };
+      initCycler();
+
+      // Score Anim
+      let scoreAnimFrame;
+      const animateScore = (targetScore, element, barElement) => {
+        const startScore = parseInt(element.textContent) || 0;
+        const duration = 400;
+        const startTime = performance.now();
+        
+        cancelAnimationFrame(scoreAnimFrame);
+        
+        const step = (currentTime) => {
+          const elapsed = currentTime - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          const currentVal = Math.round(startScore + (targetScore - startScore) * progress);
+          element.textContent = currentVal;
+          barElement.style.width = currentVal + '%';
+          
+          if (progress < 1) {
+            scoreAnimFrame = requestAnimationFrame(step);
+          } else {
+            element.textContent = targetScore;
+            barElement.style.width = targetScore + '%';
+          }
+        };
+        scoreAnimFrame = requestAnimationFrame(step);
+      };
+
+      const input = document.getElementById('domainInput');
+      const emptyState = document.getElementById('emptyState');
+      const cardsGrid = document.getElementById('cardsGrid');
+      const statsGrid = document.getElementById('statsGrid');
+      const footerCenter = document.getElementById('footerCenter');
+
+      const updateUI = () => {
+        let val = input.value;
+        // Filter input
+        val = val.toLowerCase().replace(/[^a-z0-9-]/g, '').substring(0, 32);
+        if (input.value !== val) {
+          input.value = val;
+        }
+
+        if (val.length > 0) {
+          input.classList.add('input-pulse');
+        } else {
+          input.classList.remove('input-pulse');
+        }
+
+        const name = val;
+
+        if (!name) {
+          emptyState.style.display = 'flex';
+          cardsGrid.style.display = 'none';
+          statsGrid.style.display = 'none';
+          footerCenter.innerHTML = '';
+          return;
+        }
+
+        const wasEmpty = cardsGrid.style.display === 'none' || cardsGrid.style.display === '';
+
+        emptyState.style.display = 'none';
+        cardsGrid.style.display = 'grid';
+        statsGrid.style.display = 'grid';
+
+        // Rarity
+        let rarity = 'COMMON';
+        let badgeClass = 'badge-com';
+        let lengthSub = 'standard';
+
+        if (name.length <= 3) {
+          rarity = 'LEGENDARY';
+          badgeClass = 'badge-leg';
+          lengthSub = 'ultra short';
+        } else if (name.length <= 6) {
+          rarity = 'RARE';
+          badgeClass = 'badge-rare';
+          lengthSub = 'short';
+        }
+
+        // Score
+        const score = Math.min(100, Math.max(10, 100 - (name.length - 1) * 9));
+
+        // Update Cards
+        const series = [
+          { id: 'NET', num: '001', theme: 'theme-net', ext: '.net' },
+          { id: 'RUN', num: '002', theme: 'theme-run', ext: '.run' },
+          { id: 'AE', num: '003', theme: 'theme-ae', ext: '.ae' }
+        ];
+
+        cardsGrid.innerHTML = series.map((s, index) => `
+          <div class="card ${s.theme} ${wasEmpty ? 'card-animate' : ''}" ${wasEmpty ? `style="animation-delay: ${index * 80}ms;"` : ''} onclick="copyToClipboard('${name}${s.ext}', this)">
+            <div class="card-top">
+              <span class="series-num">Series ${s.num}</span>
+              <span class="series-id">${s.id}</span>
+            </div>
+            <div class="card-body">
+              <div class="domain-name">${name}<span class="domain-ext">${s.ext}</span></div>
+              <div class="card-footer">
+                <span class="rarity-badge ${badgeClass}">${rarity}</span>
+                <span class="copy-label">tap to copy</span>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        // Update Stats
+        const scoreValEl = document.getElementById('scoreVal');
+        const scoreBarEl = document.getElementById('scoreBar');
+        if (scoreValEl.dataset.target !== String(score)) {
+          scoreValEl.dataset.target = score;
+          animateScore(score, scoreValEl, scoreBarEl);
+        }
+        
+        document.getElementById('lengthVal').textContent = name.length;
+        document.getElementById('lengthSub').textContent = lengthSub;
+
+        // Update Footer
+        footerCenter.innerHTML = `${name}.net &middot; ${name}.run &middot; ${name}.ae`;
+      };
+
+      input.addEventListener('input', updateUI);
+
+      window.copyToClipboard = (text, element) => {
+        navigator.clipboard.writeText(text).then(() => {
+          document.querySelectorAll('.card').forEach(c => {
+            c.classList.remove('copied');
+            c.querySelector('.copy-label').textContent = 'tap to copy';
+          });
+          element.classList.add('copied');
+          element.querySelector('.copy-label').textContent = 'copied ✓';
+        }).catch(err => {
+          console.error('Failed to copy', err);
+        });
+      };
+    });
+  </script>
+</body>
+</html>
